@@ -1,6 +1,7 @@
 #include "ble_nus_client.h"
 
 #include "esphome/core/log.h"
+#include <cinttypes>
 
 namespace esphome {
 namespace ble_nus_client {
@@ -205,7 +206,7 @@ uart::UARTFlushResult BLENUSClientComponent::flush() {
   const uint32_t start = millis();
   while (this->tx_in_progress_ || (this->tx_buffer_ != nullptr && this->tx_buffer_->available() > 0)) {
     if (millis() - start > this->tx_flush_timeout_ms_) {
-      ESP_LOGW(TAG, "Flush timeout (%u ms) with %zu bytes pending", this->tx_flush_timeout_ms_,
+      ESP_LOGW(TAG, "Flush timeout (%" PRIu32 " ms) with %zu bytes pending", this->tx_flush_timeout_ms_,
                this->tx_buffer_ != nullptr ? this->tx_buffer_->available() : 0);
       break;
     }
@@ -531,7 +532,7 @@ void BLENUSClientComponent::gap_event_handler(esp_gap_ble_cb_event_t event, esp_
       if (!this->parent_->check_addr(param->ble_security.ble_req.bd_addr)) {
         break;
       }
-      ESP_LOGV(TAG, "Supplying PIN %06u", this->passkey_);
+      ESP_LOGV(TAG, "Supplying PIN %06" PRIu32, this->passkey_);
       esp_ble_passkey_reply(param->ble_security.ble_req.bd_addr, true, this->passkey_);
       break;
     }
