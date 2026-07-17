@@ -57,6 +57,10 @@ class BLENUSClientComponent : public uart::UARTComponent, public ble_client::BLE
   size_t available() override;
   uart::UARTFlushResult flush() override;
 
+  // A BLE link has no line settings (baud, parity, ...) to (re)load, so this is a no-op.
+  void load_settings(bool dump_config) override {}
+  using uart::UARTComponent::load_settings;  // bring in the no-arg overload
+
   void check_logger_conflict() override {}
 
   void set_service_uuid(const char *uuid) { this->service_uuid_ = espbt::ESPBTUUID::from_raw(uuid); }
