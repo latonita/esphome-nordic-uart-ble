@@ -79,6 +79,7 @@ class BLENUSClientComponent : public uart::UARTComponent, public ble_client::BLE
   Trigger<> *get_on_data_trigger() { return &this->on_data_; }
 
  protected:
+  void log_hex_(const char *dir, const uint8_t *data, size_t len);
   void set_state_(FsmState state);
   void handle_state_();
   void send_next_chunk_in_ble_();

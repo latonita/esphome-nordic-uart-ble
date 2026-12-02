@@ -20,7 +20,7 @@ STOP_ADVERTISING_ACTION = "ble_nus_server.stop_advertising"
 DISCONNECT_ACTION = "ble_nus_server.disconnect"
 
 DEPENDENCIES = ["esp32_ble", "esp32_ble_server", "uart"]
-AUTO_LOAD = ["uart", "esp32_ble"]
+AUTO_LOAD = ["uart", "esp32_ble", "ring_buffer"]
 
 ble_nus_server_ns = cg.esphome_ns.namespace("ble_nus_server")
 BLENUSServerComponent = ble_nus_server_ns.class_(
@@ -85,19 +85,19 @@ async def to_code(config):
             await automation.build_automation(var.get_on_data_trigger(), [], conf)
 
 
-@automation.register_action(START_ADVERTISING_ACTION, StartAdvertisingAction, cv.Schema({cv.GenerateID(): cv.use_id(BLENUSServerComponent)}))
+@automation.register_action(START_ADVERTISING_ACTION, StartAdvertisingAction, cv.Schema({cv.GenerateID(): cv.use_id(BLENUSServerComponent)}), synchronous=True)
 async def start_adv_action_to_code(config, action_id, template_arg, args):
     paren = await cg.get_variable(config[CONF_ID])
     return cg.new_Pvariable(action_id, paren)
 
 
-@automation.register_action(STOP_ADVERTISING_ACTION, StopAdvertisingAction, cv.Schema({cv.GenerateID(): cv.use_id(BLENUSServerComponent)}))
+@automation.register_action(STOP_ADVERTISING_ACTION, StopAdvertisingAction, cv.Schema({cv.GenerateID(): cv.use_id(BLENUSServerComponent)}), synchronous=True)
 async def stop_adv_action_to_code(config, action_id, template_arg, args):
     paren = await cg.get_variable(config[CONF_ID])
     return cg.new_Pvariable(action_id, paren)
 
 
-@automation.register_action(DISCONNECT_ACTION, DisconnectAction, cv.Schema({cv.GenerateID(): cv.use_id(BLENUSServerComponent)}))
+@automation.register_action(DISCONNECT_ACTION, DisconnectAction, cv.Schema({cv.GenerateID(): cv.use_id(BLENUSServerComponent)}), synchronous=True)
 async def disconnect_action_to_code(config, action_id, template_arg, args):
     paren = await cg.get_variable(config[CONF_ID])
     return cg.new_Pvariable(action_id, paren)
