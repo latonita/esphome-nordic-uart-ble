@@ -8,8 +8,8 @@ namespace ble_nus_server {
 static const char *const TAG = "ble_nus_server";
 
 void BLENUSServerComponent::setup() {
-  this->rx_buffer_ = esphome::RingBuffer::create(RX_BUFFER_CAPACITY);
-  this->tx_buffer_ = esphome::RingBuffer::create(TX_BUFFER_CAPACITY);
+  this->rx_buffer_ = esphome::ring_buffer::RingBuffer::create(RX_BUFFER_CAPACITY);
+  this->tx_buffer_ = esphome::ring_buffer::RingBuffer::create(TX_BUFFER_CAPACITY);
   this->peek_valid_ = false;
   this->init_gatt_();
   if (this->auto_advertise_) {
@@ -56,7 +56,7 @@ void BLENUSServerComponent::publish_notifications_() {
   this->tx_in_progress_ = true;
   this->tx_char_->set_value(std::vector<uint8_t>(chunk.begin(), chunk.end()));
   this->tx_char_->notify();
-  ESP_LOGVV(TAG, "TX notify: %s", format_hex_pretty(chunk.data(), pulled).c_str());
+  this->log_hex_("TX notify", chunk.data(), pulled);
   this->last_activity_ms_ = millis();
   this->on_sent_.trigger();
   this->tx_in_progress_ = false;
@@ -130,24 +130,25 @@ bool BLENUSServerComponent::read_array(uint8_t *data, size_t len) {
   return false;
 }
 
-int BLENUSServerComponent::available() {
+size_t BLENUSServerComponent::available() {
   if (this->rx_buffer_ == nullptr) {
     return 0;
   }
-  return static_cast<int>(this->rx_buffer_->available() + (this->peek_valid_ ? 1 : 0));
+  return this->rx_buffer_->available() + (this->peek_valid_ ? 1 : 0);
 }
 
-void BLENUSServerComponent::flush() {
+uart::UARTFlushResult BLENUSServerComponent::flush() {
   const uint32_t start = millis();
   while (this->tx_in_progress_ || (this->tx_buffer_ != nullptr && this->tx_buffer_->available() > 0)) {
     if (millis() - start > this->tx_flush_timeout_ms_) {
-      ESP_LOGW(TAG, "Flush timeout (%u ms) with %zu bytes pending", this->tx_flush_timeout_ms_,
+      ESP_LOGW(TAG, "Flush timeout (%" PRIu32 " ms) with %zu bytes pending", this->tx_flush_timeout_ms_,
                this->tx_buffer_ != nullptr ? this->tx_buffer_->available() : 0);
       break;
     }
     delay(5);
     yield();
   }
+  return uart::UARTFlushResult::UART_FLUSH_RESULT_SUCCESS;
 }
 
 void BLENUSServerComponent::start_advertising() {
@@ -243,6 +244,19 @@ void BLENUSServerComponent::on_disconnect_(uint16_t conn_id) {
   if (this->auto_advertise_) {
     this->start_advertising();
   }
+}
+
+// Hex dump at VERY_VERBOSE, split into short lines: keeps the stack buffer small
+// and stays under the logger's line length limit.
+void BLENUSServerComponent::log_hex_(const char *dir, const uint8_t *data, size_t len) {
+#if ESPHOME_LOG_LEVEL >= ESPHOME_LOG_LEVEL_VERY_VERBOSE
+  static constexpr size_t CHUNK = 32;
+  char hex_buf[format_hex_pretty_size(CHUNK)];
+  for (size_t off = 0; off < len; off += CHUNK) {
+    size_t n = std::min(CHUNK, len - off);
+    ESP_LOGVV(TAG, "%s[%u]: %s", dir, static_cast<unsigned>(off), format_hex_pretty_to(hex_buf, data + off, n, '.'));
+  }
+#endif
 }
 
 }  // namespace ble_nus_server

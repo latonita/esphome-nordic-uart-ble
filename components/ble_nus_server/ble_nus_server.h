@@ -7,7 +7,7 @@
 #include "esphome/components/esp32_ble_server/ble_service.h"
 #include "esphome/components/esp32_ble_server/ble_characteristic.h"
 #include "esphome/core/automation.h"
-#include "esphome/core/ring_buffer.h"
+#include "esphome/components/ring_buffer/ring_buffer.h"
 
 namespace esphome {
 namespace ble_nus_server {
@@ -23,8 +23,13 @@ class BLENUSServerComponent : public uart::UARTComponent, public Component {
   void write_array(const uint8_t *data, size_t len) override;
   bool peek_byte(uint8_t *data) override;
   bool read_array(uint8_t *data, size_t len) override;
-  int available() override;
-  void flush() override;
+  size_t available() override;
+  uart::UARTFlushResult flush() override;
+
+  // A BLE link has no line settings (baud, parity, ...) to (re)load, so this is a no-op.
+  void load_settings(bool dump_config) override {}
+  using uart::UARTComponent::load_settings;  // bring in the no-arg overload
+
   void check_logger_conflict() override {}
 
   // Config setters
@@ -48,6 +53,7 @@ class BLENUSServerComponent : public uart::UARTComponent, public Component {
   bool is_connected() const { return this->connected_; }
 
  protected:
+  void log_hex_(const char *dir, const uint8_t *data, size_t len);
   void handle_idle_();
   void publish_notifications_();
   void handle_rx_write_(const uint8_t *data, uint16_t len);
@@ -68,10 +74,10 @@ class BLENUSServerComponent : public uart::UARTComponent, public Component {
   uint16_t chr_cccd_handle_{0};
 
   static constexpr size_t RX_BUFFER_CAPACITY = 512;
-  std::unique_ptr<esphome::RingBuffer> rx_buffer_;
+  std::unique_ptr<esphome::ring_buffer::RingBuffer> rx_buffer_;
 
   static constexpr size_t TX_BUFFER_CAPACITY = 512;
-  std::unique_ptr<esphome::RingBuffer> tx_buffer_;
+  std::unique_ptr<esphome::ring_buffer::RingBuffer> tx_buffer_;
 
   bool peek_valid_{false};
   uint8_t peek_byte_{0};

@@ -253,7 +253,7 @@ void BLENUSClientComponent::send_next_chunk_in_ble_() {
   esp_err_t err =
       esp_ble_gattc_write_char(this->parent_->get_gattc_if(), this->parent_->get_conn_id(), this->chr_commands_handle_,
                                pulled, chunk.data(), ESP_GATT_WRITE_TYPE_RSP, ESP_GATT_AUTH_REQ_NONE);
-  ESP_LOGVV(TAG, "TX: %s", format_hex_pretty(chunk.data(), pulled).c_str());
+  this->log_hex_("TX", chunk.data(), pulled);
   if (err != ESP_OK) {
     ESP_LOGW(TAG, "Failed to write TX characteristic: %d", err);
     this->tx_in_progress_ = false;
@@ -505,7 +505,7 @@ void BLENUSClientComponent::gattc_event_handler(esp_gattc_cb_event_t event, esp_
         break;
       }
 
-      ESP_LOGVV(TAG, "RX: %s", format_hex_pretty(param->notify.value, param->notify.value_len).c_str());
+      this->log_hex_("RX", param->notify.value, param->notify.value_len);
 
       if (this->rx_buffer_ != nullptr) {
         size_t written = this->rx_buffer_->write(param->notify.value, param->notify.value_len);
@@ -574,6 +574,19 @@ void BLENUSClientComponent::gap_event_handler(esp_gap_ble_cb_event_t event, esp_
     default:
       break;
   }
+}
+
+// Hex dump at VERY_VERBOSE, split into short lines: keeps the stack buffer small
+// and stays under the logger's line length limit.
+void BLENUSClientComponent::log_hex_(const char *dir, const uint8_t *data, size_t len) {
+#if ESPHOME_LOG_LEVEL >= ESPHOME_LOG_LEVEL_VERY_VERBOSE
+  static constexpr size_t CHUNK = 32;
+  char hex_buf[format_hex_pretty_size(CHUNK)];
+  for (size_t off = 0; off < len; off += CHUNK) {
+    size_t n = std::min(CHUNK, len - off);
+    ESP_LOGVV(TAG, "%s[%u]: %s", dir, static_cast<unsigned>(off), format_hex_pretty_to(hex_buf, data + off, n, '.'));
+  }
+#endif
 }
 
 }  // namespace ble_nus_client
